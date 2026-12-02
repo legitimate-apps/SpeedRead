@@ -4,10 +4,11 @@ What's planned, in rough order. The detailed backlog, with every bug and idea an
 [docs/plans/2026-04-28-audit-and-roadmap.md](docs/plans/2026-04-28-audit-and-roadmap.md); the IDs
 below (B, I, F) refer to it.
 
-## Now: 1.4 to the App Store
+## Now: 1.5 in App Store review
 
-1.4 adds chapters, server position and annotation sync, the live phone↔watch handoff, the new RSVP
-scrub, long-token handling and the iOS 27 PDF fix. Next in line behind it, already on TestFlight:
+1.4 is live: chapters, server position and annotation sync, the live phone↔watch handoff, the new
+RSVP scrub, long-token handling and the iOS 27 PDF fix. 1.5 is in review under the App Store name
+"Speed Reading: EPUB Reader" and carries:
 
 - **Calibre-Web-NextGen client round**: each device names itself to the server so going back to an
   earlier place syncs, server errors read as sentences, series, covers kept on disk at the size they

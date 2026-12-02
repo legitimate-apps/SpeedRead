@@ -11,7 +11,7 @@ reversible in the ASC UI.
 
 Usage:
   python3 marketing/upload_asc.py --dry-run          # show what would change
-  python3 marketing/upload_asc.py --text             # push subtitle/description/keywords/promo
+  python3 marketing/upload_asc.py --text             # push name/subtitle/description/keywords/promo/whatsNew
   python3 marketing/upload_asc.py --shots iphone     # upload the 6.9" set (replaces existing)
   python3 marketing/upload_asc.py --shots ipad       # upload the 13" set
 """
@@ -158,7 +158,11 @@ def push_text(dry: bool) -> None:
     # field not under that guarantee. It is optional because a first version has no release notes.
     if meta.get("What's New"):
         version_attrs["whatsNew"] = meta["What's New"]
+    # name and subtitle share the appInfo localization. The name was left out until 1.5, so a
+    # rename in METADATA.md would have reached the dry run's printout and never the store.
     info_attrs = {"subtitle": meta["Subtitle"]}
+    if meta.get("Name"):
+        info_attrs["name"] = meta["Name"]
     for k, v in {**info_attrs, **version_attrs}.items():
         print(f"  {k}: {len(v)} chars — {v.splitlines()[0][:64]}…")
     if dry:
@@ -175,7 +179,7 @@ def push_text(dry: bool) -> None:
     st, body = api("PATCH", f"/v1/appInfoLocalizations/{info_loc}",
                    {"data": {"type": "appInfoLocalizations", "id": info_loc,
                              "attributes": info_attrs}})
-    print("  subtitle ->", st, "OK" if st < 300 else body)
+    print("  " + "+".join(info_attrs) + " ->", st, "OK" if st < 300 else body)
 
 
 def screenshot_set(loc_id: str, display_type: str) -> str:

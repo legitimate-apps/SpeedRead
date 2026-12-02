@@ -3,9 +3,18 @@
 Single source of truth for the listing. `upload_asc.py --text` pushes the blocks below; edit
 here, never in the ASC web UI, so the listing cannot drift from what was reviewed.
 
+## Name (30 max)
+
+<!-- The App Store name, chosen 2026-12-01 for the phrases people search ("speed reading",
+"epub reader"). It lives on the appInfo localization with the subtitle and changes only with a
+version submission. The Home Screen name (CFBundleDisplayName) stays "SpeedRead", and the
+description below may keep calling the app SpeedRead. -->
+
+    Speed Reading: EPUB Reader
+
 ## Subtitle (30 max)
 
-    Read Faster: epub,pdf & books
+    RSVP for Books, PDF & OPDS
 
 ## Promotional text (170 max) — editable without review
 
@@ -15,11 +24,14 @@ saying "New in 1.2." while 1.3 was being prepared. Re-read this line at every re
 Note also: continuation lines here must NOT be indented four spaces. parse_metadata treats any
 four-space-indented line as section content, so an aligned comment silently becomes the copy. -->
 
-    Chapters, plus your place, highlights and notes kept in step with your library server. iPhone and Apple Watch now share one place. New in 1.4.
+    New in 1.5: going back in a book syncs with your library server, books show their series, and server problems read as plain sentences.
 
 ## Keywords (100 byte max)
 
-    wpm,ebook,classics,focus,dyslexia,watch,import,library,kindle,highlight,bookmark,serif,offline,study
+<!-- 1.5: "kindle" is another company's mark (guideline 2.3.7) and "dyslexia" is a benefit claim
+nobody has verified, so both are out. Words already in the name or subtitle are not repeated. -->
+
+    read,faster,ebook,wpm,txt,rtf,watch,library,highlight,bookmark,focus,study,offline,classics,sync
 
 ## Description (4000 max)
 
@@ -53,16 +65,12 @@ four-space-indented line as section content, so an aligned comment silently beco
 
 ## What's New (4000 max)
 
-    Chapters. Jump around a book from its chapter list without losing your place.
+    Going back to an earlier place in a book now syncs with your library server. SpeedRead tells the server which device it is, so the server knows the move was yours.
 
-    Your library server keeps up. On a server that supports it, your reading position, highlights, notes and bookmarks follow the book.
+    If your server could keep your place but Share my place is off for this device, the library and the reader say so once, and tell you where to turn it on.
 
-    iPhone and Apple Watch share one place. Start on one and the other shows "Reading on...". Tap to take over.
+    Server problems read as plain sentences, like a password the server didn't accept or a server that isn't answering, and a page that failed to load can be tried again.
 
-    A scrub you can see. Drag in RSVP and the words move with your finger, glide after a flick and tick as they pass.
+    A book in a series says so on its row and its page. Covers are kept on your device at the size they're shown, and downloads go straight to storage.
 
-    Long tokens read cleanly. Web addresses stay whole and hold longer, and very long words break into hyphenated pieces.
-
-    PDFs you import on iOS 27 no longer pick up stray junk words, and a scanned PDF with no text now says so instead of opening as an empty book.
-
-    And a new app icon.
+    A search for C++ now reaches the server as C++.
