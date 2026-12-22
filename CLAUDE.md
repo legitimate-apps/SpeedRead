@@ -234,8 +234,9 @@ iOS 27), which is also what archives the release:
 ghx workflow run CI --ref main -f ios27=true
 ```
 
-That run sets `SPEEDREAD_REQUIRE_IOS_MAJOR=27`. The Studio has no watchOS 27 runtime, so its watch
-lanes run on watchOS 26.5.
+That run sets `SPEEDREAD_REQUIRE_IOS_MAJOR=27`. Its tests run through `anybuild` on simulators of the docked M1
+MacBook Pro (Xcode 27, iOS 27.0, watchOS 26.5): since 2026-12-21 the Studio has no simulators. That Mac isn't the build
+MacBook above.
 
 `Scripts/coverage.sh` accepts `SPEEDREAD_IOS_DESTINATION` and
 `SPEEDREAD_WATCH_DESTINATION` as complete xcodebuild destination strings. It also accepts

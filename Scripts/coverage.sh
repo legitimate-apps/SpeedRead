@@ -26,6 +26,14 @@ for tool in xcodebuild xcrun awk sort mktemp python3; do
   fi
 done
 
+# Simulators run on the MacBook Pro only since 2026-12-21, none on the Studio. anybuild runs a
+# simulator test there on a device of its own and brings the result bundle back, so nothing is leased
+# or booted here. A host without anybuild (the build MacBook's runner) leases and boots as before.
+test_command=(xcodebuild)
+if command -v anybuild >/dev/null 2>&1; then
+  test_command=(anybuild -- xcodebuild)
+fi
+
 if [[ ! -x /usr/bin/jq ]]; then
   echo "error: /usr/bin/jq is required to read xccov's JSON report" >&2
   exit 69
@@ -214,7 +222,7 @@ activate_sim() {  # $1 = udid, or "" when the caller supplied its own destinatio
 
 ios_udid=""
 watch_udid=""
-if command -v sim-lease >/dev/null 2>&1; then
+if [[ "${test_command[0]}" != anybuild ]] && command -v sim-lease >/dev/null 2>&1; then
   if [[ -z "${SPEEDREAD_IOS_DESTINATION:-}" ]]; then
     if ios_udid="$(lease_sim "iPhone 17 Pro" "tests")"; then
       leased_sims+=("$ios_udid")   # parent shell, not the subshell above
@@ -342,7 +350,7 @@ run_lane() {
   local log="$6"
 
   echo "Running $label..."
-  if ! xcodebuild test \
+  if ! "${test_command[@]}" test \
     "${common_build_arguments[@]}" \
     -scheme "$scheme" \
     -testPlan "$plan" \
