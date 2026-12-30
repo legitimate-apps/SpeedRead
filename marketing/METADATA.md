@@ -44,7 +44,7 @@ nobody has verified, so both are out. Words already in the name or subtitle are 
     WHAT'S INSIDE
     • Tappable word reader with three cozy themes — parchment, sepia, night
     • Tap-to-RSVP — drop into speed mode mid-sentence, jump back exactly where you stopped
-    • Adjustable WPM 60–900 with Optimal Recognition Point (ORP) alignment
+    • Adjustable WPM 100–1500 with Optimal Recognition Point (ORP) alignment
     • Bookmarks, highlights and notes, and your place kept in every book
     • Chapters you can jump between without losing your place
     • Your own Calibre, Calibre-Web or other OPDS library: browse it, download books, and on a server that supports sync, keep your place, highlights and notes in step with it

@@ -1,6 +1,6 @@
 # SpeedRead
 
-An e-reader for iPhone, iPad and Apple Watch with two ways to read the same book:
+A free, open source speed reading app and EPUB reader for iPhone, iPad and Apple Watch, with two ways to read the same book:
 
 - **Classic reader**: paragraphs on parchment, sepia or night themes, with font and line-spacing
   controls. Every word is tappable.
@@ -11,8 +11,10 @@ Tap any word in the reader and RSVP starts there. Close RSVP and the reader come
 word you saw, marked in red. Your place follows you between the phone and the watch, and to your own
 library server if you use one.
 
-SpeedRead is on the App Store as "SpeedRead RSVP: books in a day". This repository is the full
-source of the app, its tests and its release tooling.
+SpeedRead is free on the App Store as
+[Speed Reading: EPUB Reader](https://apps.apple.com/us/app/speed-reading-epub-reader/id6771221242), with no ads and no
+account ([what it does](https://legitimateapps.com/speedread)). This repository is the full source of the app, its tests
+and its release tooling.
 
 ## Features
 
