@@ -34,10 +34,24 @@ struct WordFlowLayout: Layout {
 /// Splits a sequence of words into paragraph chunks based on tokens that contain
 /// embedded newline characters (which is how `Book.tokenize` separates paragraphs).
 /// Each chunk gets the absolute starting word index so taps map back to `book.words`.
-struct ReaderParagraph: Identifiable {
+nonisolated struct ReaderParagraph: Identifiable {
     let id: Int            // starting word index, unique
     let startIndex: Int
     let words: [String]
+
+    /// The row's identity in the list. Its own type, because the words inside a paragraph are numbered
+    /// too and a bare number could mean either; and the list's own, because a lazy list only finds rows
+    /// that were never on screen by that.
+    struct Row: Hashable {
+        let paragraph: Int
+    }
+    var row: Row { Row(paragraph: id) }
+
+    /// The word about `y` points down in a paragraph laid out `height` tall; nil outside it.
+    func word(at y: CGFloat, height: CGFloat) -> Int? {
+        guard height > 0, y >= 0, y < height else { return nil }
+        return startIndex + Int(y / height * CGFloat(words.count))
+    }
 }
 
 enum ReaderParagraphizer {

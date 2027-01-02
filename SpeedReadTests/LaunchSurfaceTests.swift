@@ -30,18 +30,14 @@ struct LaunchSurfaceTests {
         #expect(storage.defaults.bool(forKey: "hasCompletedOnboarding"), "Open Your Library must persist completion through its binding")
     }
 
-    @Test func contentGateTracksCompletionInBothDirectionsAndClaimsReviewOnce() async throws {
+    @Test func contentGateTracksCompletionInBothDirections() async throws {
         let storage = IsolatedDefaults()
-        storage.defaults.set(2, forKey: "reviewPromptLaunchCount")
-        let gate = ReviewPromptProcessGate()
-        var requests = 0
         let connection = FakeWatchConnectivitySession()
         let service = WatchSyncService(session: connection)
         let container = try memoryContainer()
         let theme = ThemeManager(defaults: storage.defaults)
         func root() -> some View {
-            ContentView(defaults: storage.defaults, reviewPromptGate: gate,
-                        reviewRequest: { requests += 1 })
+            ContentView(defaults: storage.defaults)
                 .modelContainer(container).environment(theme).environmentObject(service)
         }
         let host = UIHostingController(rootView: root())
@@ -50,8 +46,6 @@ struct LaunchSurfaceTests {
         let onboarding = try await signature(host.view)
         #expect(subviews(host.view, as: UIPageControl.self).count == 1)
         #expect(connection.activationCount == 1, "ContentView task must activate the injected sync service")
-        #expect(requests == 1, "The third launch must request review from the view's onAppear")
-        #expect(storage.defaults.integer(forKey: "reviewPromptLaunchCount") == 3)
 
         storage.defaults.set(true, forKey: "hasCompletedOnboarding")
         let library = try await signature(host.view)
@@ -61,35 +55,6 @@ struct LaunchSurfaceTests {
         storage.defaults.set(false, forKey: "hasCompletedOnboarding")
         _ = try await signature(host.view)
         #expect(subviews(host.view, as: UIPageControl.self).count == 1, "Clearing completion must restore onboarding")
-
-        // A new root identity/window produces another real onAppear in the same process.
-        window.isHidden = true
-        window.rootViewController = nil
-        let secondHost = UIHostingController(rootView: root())
-        let secondWindow = try hostWindow(secondHost)
-        defer { secondWindow.isHidden = true; secondWindow.rootViewController = nil }
-        _ = try await signature(secondHost.view)
-        #expect(requests == 1, "Recreating ContentView must not request a second review")
-        #expect(storage.defaults.integer(forKey: "reviewPromptLaunchCount") == 3, "One process must count only one launch")
-        #expect(subviews(secondHost.view, as: UIPageControl.self).count == 1)
-    }
-
-    @Test func contentDoesNotRequestReviewBeforeThirdLaunch() async throws {
-        let storage = IsolatedDefaults()
-        storage.defaults.set(1, forKey: "reviewPromptLaunchCount")
-        var requests = 0
-        let host = UIHostingController(rootView:
-            ContentView(defaults: storage.defaults, reviewPromptGate: ReviewPromptProcessGate(),
-                        reviewRequest: { requests += 1 })
-                .modelContainer(try memoryContainer())
-                .environment(ThemeManager(defaults: storage.defaults))
-                .environmentObject(WatchSyncService(session: FakeWatchConnectivitySession())))
-        let window = try hostWindow(host)
-        defer { window.isHidden = true; window.rootViewController = nil }
-        _ = try await signature(host.view)
-        #expect(storage.defaults.integer(forKey: "reviewPromptLaunchCount") == 2)
-        #expect(requests == 0)
-        #expect(subviews(host.view, as: UIPageControl.self).count == 1)
     }
 
     @Test func themeButtonsPersistSelectionAndUpdatePicker() async throws {

@@ -1,40 +1,42 @@
-struct ReviewPromptDecision: Equatable, Sendable {
-    let shouldRequestReview: Bool
-    let nextStoredLaunchCount: Int
-}
+import Foundation
 
-enum ReviewPromptLogic {
-    static let launchCountKey = "reviewPromptLaunchCount"
+/// How long a book was open in front of the reader, and whether they moved in it. Time in the background doesn't count.
+nonisolated struct ReadingVisit: Equatable, Sendable {
+    let wasFinished: Bool
+    var moved = false
+    private var seconds: TimeInterval = 0
+    private var activeSince: Date?
 
-    private static let requestLaunchCount = 3
-    private static let terminalLaunchCount = requestLaunchCount + 1
+    init(wasFinished: Bool, now: Date = Date()) {
+        self.wasFinished = wasFinished
+        activeSince = now
+    }
 
-    static func decision(storedLaunchCount: Int) -> ReviewPromptDecision {
-        guard storedLaunchCount < terminalLaunchCount else {
-            return ReviewPromptDecision(
-                shouldRequestReview: false,
-                nextStoredLaunchCount: terminalLaunchCount
-            )
-        }
+    mutating func pause(now: Date = Date()) {
+        seconds = duration(now: now)
+        activeSince = nil
+    }
 
-        let currentLaunchCount = max(0, storedLaunchCount)
-        let thisLaunchCount = currentLaunchCount + 1
-        return ReviewPromptDecision(
-            shouldRequestReview: thisLaunchCount == requestLaunchCount,
-            nextStoredLaunchCount: thisLaunchCount
-        )
+    mutating func resume(now: Date = Date()) {
+        if activeSince == nil { activeSince = now }
+    }
+
+    func duration(now: Date = Date()) -> TimeInterval {
+        seconds + (activeSince.map { max(0, now.timeIntervalSince($0)) } ?? 0)
     }
 }
 
-@MainActor
-final class ReviewPromptProcessGate {
-    static let shared = ReviewPromptProcessGate()
+/// The app asks for a rating when somebody goes back to the library after really reading, never while it opens.
+nonisolated enum ReviewPromptLogic {
+    static let lastAskedKey = "reviewPromptLastAsked"
 
-    private var hasClaimedLaunch = false
+    static let minimumReading: TimeInterval = 3 * 60
+    /// Apple shows its box at most three times a year, so asking more often would be wasted.
+    static let pause: TimeInterval = 120 * 24 * 60 * 60
 
-    func claimLaunch() -> Bool {
-        guard hasClaimedLaunch == false else { return false }
-        hasClaimedLaunch = true
-        return true
+    static func shouldAsk(visit: ReadingVisit, isFinished: Bool, lastAsked: Date?, now: Date = Date()) -> Bool {
+        if let lastAsked, now.timeIntervalSince(lastAsked) < pause { return false }
+        if isFinished, !visit.wasFinished { return true }
+        return visit.duration(now: now) >= minimumReading && visit.moved
     }
 }

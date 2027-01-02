@@ -1,4 +1,5 @@
 //  LibraryView.swift
+import StoreKit
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
@@ -17,6 +18,8 @@ struct LibraryView: View {
     @State private var importSession = LibraryImportSession()
     @State private var didLoadSamples = false
     @State private var autoOpenedBook: Book?
+    @AppStorage(ReviewPromptLogic.lastAskedKey) private var lastAskedForRating = 0.0
+    @Environment(\.requestReview) private var requestReview
 
     var body: some View {
         NavigationStack {
@@ -134,10 +137,10 @@ struct LibraryView: View {
                 Text(importSession.importError ?? "Unknown error")
             }
             .navigationDestination(for: Book.self) { book in
-                ReaderView(book: book)
+                ReaderView(book: book, onLeave: askForRatingIfEarned)
             }
             .navigationDestination(item: $autoOpenedBook) { book in
-                ReaderView(book: book)
+                ReaderView(book: book, onLeave: askForRatingIfEarned)
             }
             .overlay(alignment: .bottom) {
                 if case .sending(let title) = syncService.sendState {
@@ -165,6 +168,19 @@ struct LibraryView: View {
             .sheet(isPresented: $showSettings) {
                 SettingsView()
             }
+        }
+    }
+
+    /// Apple decides whether its box really shows. A moment later, so the shelf is back in view first.
+    private func askForRatingIfEarned(book: Book, visit: ReadingVisit) {
+        guard ReviewPromptLogic.shouldAsk(
+            visit: visit, isFinished: book.finishedAt != nil,
+            lastAsked: lastAskedForRating > 0 ? Date(timeIntervalSince1970: lastAskedForRating) : nil
+        ) else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            lastAskedForRating = Date().timeIntervalSince1970
+            requestReview()
         }
     }
 

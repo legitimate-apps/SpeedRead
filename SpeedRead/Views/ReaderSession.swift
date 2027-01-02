@@ -115,6 +115,10 @@ final class ReaderSession {
     private(set) var pendingScrollIndex: Int?
     private(set) var wordFlash: ReaderWordFlash?
 
+    /// The word at the middle of the screen, and whether the reader's own finger brought it there.
+    @ObservationIgnored private(set) var wordInView: Int?
+    @ObservationIgnored private var scrolledByReader = false
+
     private var nextFlashID = 0
     private var hasLoaded = false
 
@@ -137,6 +141,15 @@ final class ReaderSession {
     func paragraphAnchorID(for index: Int) -> Int? {
         let target = clampedIndex(index)
         return paragraphs.last { $0.startIndex <= target }?.id
+    }
+
+    func isParagraphInView(_ id: Int) -> Bool {
+        wordInView.map { paragraphAnchorID(for: $0) == id } ?? false
+    }
+
+    /// Close enough to glide there instead of jumping.
+    func isNearView(_ index: Int) -> Bool {
+        wordInView.map { abs($0 - index) < 300 } ?? false
     }
 
     func scrollAnchorID(for index: Int) -> String {
@@ -196,7 +209,7 @@ final class ReaderSession {
     ) -> Bool {
         book.ensurePositionMarkersInitialized()
         let target = clampedIndex(index)
-        pendingScrollIndex = target
+        scroll(to: target)
         guard target != book.browseWordIndex else { return true }
         book.browseWordIndex = target
         book.browseDate = now
@@ -212,11 +225,41 @@ final class ReaderSession {
     /// The reader opens on the place, which may have moved on the watch.
     func requestInitialScroll(for book: Book) {
         book.ensurePositionMarkersInitialized()
-        pendingScrollIndex = clampedIndex(book.browseWordIndex)
+        scroll(to: clampedIndex(book.browseWordIndex))
+    }
+
+    /// Opening a book: the page the reader had scrolled to, unless the place moved after that.
+    func openPage(of book: Book) {
+        guard let page = book.pageWordIndex, let left = book.pageDate,
+              left > (book.browseDate ?? .distantPast) else { return requestInitialScroll(for: book) }
+        book.ensurePositionMarkersInitialized()
+        scroll(to: clampedIndex(page))
     }
 
     func reconcileRSVPDismiss(for book: Book) {
-        pendingScrollIndex = clampedIndex(book.browseWordIndex)
+        scroll(to: clampedIndex(book.browseWordIndex))
+    }
+
+    private func scroll(to index: Int) {
+        pendingScrollIndex = index
+        scrolledByReader = false
+    }
+
+    func noteWordInView(_ index: Int) {
+        wordInView = index
+    }
+
+    func noteReaderScroll() {
+        // A finger on the page ends the app's own scrolling.
+        pendingScrollIndex = nil
+        scrolledByReader = true
+    }
+
+    /// Leaving the book or the app. A page only the app itself scrolled to is not worth keeping.
+    func keepPage(of book: Book, now: Date = Date()) {
+        guard scrolledByReader, let wordInView else { return }
+        book.pageWordIndex = clampedIndex(wordInView)
+        book.pageDate = now
     }
 
     func consumePendingScroll() -> Int? {

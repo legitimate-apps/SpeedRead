@@ -34,6 +34,12 @@ struct DocumentImporter {
         guard let format = SupportedFormat(fileExtension: fileExtension) else {
             throw ExtractionError.unsupportedFormat
         }
+        // Over the bytes exactly as received: this is what a sync server registered when it
+        // served them.
+        let digest = KOReaderPartialMD5.digest(of: data)
+        if let origin, let existing = try existingDownload(digest: digest, origin: origin) {
+            return existing
+        }
 
         let extractor: TextExtractor
         switch format {
@@ -64,14 +70,23 @@ struct DocumentImporter {
         guard book.wordCount > 0 else {
             throw ExtractionError.noReadableText(format)
         }
-        // Over the bytes exactly as received: this is what a sync server registered when it
-        // served them.
-        book.sourceDigest = KOReaderPartialMD5.digest(of: data)
+        book.sourceDigest = digest
         book.origin = origin
 
         modelContext.insert(book)
         try modelContext.save()
 
         return book
+    }
+
+    private func existingDownload(digest: String, origin: BookOrigin) throws -> Book? {
+        let targetDigest: String? = digest
+        let descriptor = FetchDescriptor<Book>(
+            predicate: #Predicate { $0.sourceDigest == targetDigest }
+        )
+        return try modelContext.fetch(descriptor).first { existing in
+            existing.origin?.serverID == origin.serverID
+                && existing.origin?.entryID == origin.entryID
+        }
     }
 }

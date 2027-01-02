@@ -209,6 +209,46 @@ struct ReaderSessionTests {
         #expect(sync.events.map(\.wordIndex) == [expected])
     }
 
+    @Test func aScrolledPageIsWhereTheBookOpensAgainAndMovesNoMarker() {
+        let book = makeBook(text: (0..<100).map { "w\($0)" }.joined(separator: " "))
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        book.browseWordIndex = 10
+        book.browseDate = start
+        let session = ReaderSession()
+        session.load(book: book)
+        session.openPage(of: book)
+        #expect(session.consumePendingScroll() == 10)
+
+        session.noteWordInView(12)
+        session.keepPage(of: book, now: start.addingTimeInterval(60))
+        #expect(book.pageWordIndex == nil, "The app's own scrolling is not reading")
+
+        session.noteReaderScroll()
+        session.noteWordInView(64)
+        session.keepPage(of: book, now: start.addingTimeInterval(120))
+        #expect(book.pageWordIndex == 64)
+        #expect(book.browseWordIndex == 10 && book.lastReadWordIndex == 0 && book.furthestReadWordIndex == 0)
+
+        let again = ReaderSession()
+        again.load(book: book)
+        again.openPage(of: book)
+        #expect(again.consumePendingScroll() == 64)
+
+        // The place moved afterwards, here or on the watch: that wins.
+        book.browseWordIndex = 30
+        book.browseDate = start.addingTimeInterval(180)
+        again.openPage(of: book)
+        #expect(again.consumePendingScroll() == 30)
+    }
+
+    @Test func theMiddleOfTheScreenFallsOnAWord() {
+        let paragraph = ReaderParagraph(id: 40, startIndex: 40, words: Array(repeating: "word", count: 10))
+        #expect(paragraph.word(at: 0, height: 200) == 40)
+        #expect(paragraph.word(at: 199, height: 200) == 49)
+        #expect(paragraph.word(at: -1, height: 200) == nil)
+        #expect(paragraph.word(at: 200, height: 200) == nil)
+    }
+
     private func makeBook(text: String) -> Book {
         Book(title: "Test", author: "Author", extractedText: text, sourceFileName: "test.txt")
     }

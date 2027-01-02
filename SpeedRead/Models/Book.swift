@@ -81,6 +81,10 @@ final class Book {
     var browseWordIndex: Int = -1
     /// When the place last moved, on either device. Nil until it first moves.
     var browseDate: Date? = nil
+    /// Where the page stood when somebody read on by scrolling. This phone only: scrolling moves no
+    /// marker and syncs nothing, but the book opens here again until the place itself moves.
+    var pageWordIndex: Int? = nil
+    var pageDate: Date? = nil
 
     /// Synced high-water reading mark. A negative value is the migration sentinel.
     var furthestReadWordIndex: Int = -1

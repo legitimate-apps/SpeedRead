@@ -24,9 +24,12 @@ struct ReaderView: View {
     @State private var showHighlights = false
     @State private var showSettings = false
     @State private var rsvpDismissGeneration = 0
+    @State private var visit: ReadingVisit?
+    private let onLeave: (Book, ReadingVisit) -> Void
 
-    init(book: Book, session: ReaderSession? = nil) {
+    init(book: Book, session: ReaderSession? = nil, onLeave: @escaping (Book, ReadingVisit) -> Void = { _, _ in }) {
         self.book = book
+        self.onLeave = onLeave
         _session = State(initialValue: session ?? ReaderSession())
     }
 
@@ -40,7 +43,7 @@ struct ReaderView: View {
                         header
 
                         if !session.cachedWords.isEmpty {
-                            paragraphList(scrollProxy: scrollProxy)
+                            paragraphList
                         } else {
                             ProgressView()
                                 .padding(.top, 80)
@@ -52,19 +55,19 @@ struct ReaderView: View {
                     .padding(.horizontal, horizontalPadding)
                     .padding(.top, 12)
                 }
-                .onChange(of: session.pendingScrollIndex) { _, newValue in
-                    guard let target = newValue,
-                          let paragraph = session.paragraphAnchorID(for: target) else { return }
-                    withAnimation(.easeInOut(duration: ReaderConfig.Classic.scrollAnimationDuration)) {
-                        scrollProxy.scrollTo(paragraph, anchor: .center)
-                    }
+                .onReaderScroll {
+                    session.noteReaderScroll()
+                    visit?.moved = true
+                }
+                .task(id: session.pendingScrollIndex) {
+                    await settle(with: scrollProxy)
                 }
                 // Once paragraphs have been laid out, scroll to the last-read word.
                 // Triggered by the cachedWords flip from empty → loaded, which
                 // happens after the layout pass — no asyncAfter race.
                 .task(id: session.cachedWords.count) {
                     guard !session.cachedWords.isEmpty else { return }
-                    session.requestInitialScroll(for: book)
+                    session.openPage(of: book)
                 }
             }
 
@@ -89,6 +92,7 @@ struct ReaderView: View {
         .animation(.easeInOut, value: readingElsewhere)
         // The place moved on the watch, or the watch is reading: keep its word in view.
         .onChange(of: book.browseWordIndex) { _, _ in
+            visit?.moved = true
             guard rsvpLaunch == nil, session.wordFlash == nil else { return }
             session.reconcileRSVPDismiss(for: book)
         }
@@ -185,7 +189,12 @@ struct ReaderView: View {
             await serverSync.pull(bookId: book.id)
             await ServerAnnotationSync.shared.sync(bookId: book.id)
         }
+        .onAppear {
+            if visit == nil { visit = ReadingVisit(wasFinished: book.finishedAt != nil) }
+        }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active { visit?.resume() } else { visit?.pause() }
+            if phase == .background { keepPage() }
             guard phase == .active else { return }
             Task {
                 await serverSync.pull(bookId: book.id)
@@ -193,6 +202,9 @@ struct ReaderView: View {
             }
         }
         .onDisappear {
+            if let visit { onLeave(book, visit) }
+            visit = nil
+            keepPage()
             serverSync.dismissOffer(for: book.id)
             Task {
                 await serverSync.flush()
@@ -277,18 +289,15 @@ struct ReaderView: View {
         }
     }
 
-    private func paragraphList(scrollProxy: ScrollViewProxy) -> some View {
+    private var paragraphList: some View {
         LazyVStack(alignment: .leading, spacing: lineSpacingPref + 8) {
-            ForEach(session.paragraphs) { paragraph in
+            ForEach(session.paragraphs, id: \.row) { paragraph in
                 paragraphView(paragraph)
-                    .id(paragraph.id)
-                    .task(id: session.pendingScrollIndex) {
-                        guard let target = session.pendingScrollIndex,
-                              session.paragraphAnchorID(for: target) == paragraph.id else { return }
-                        // This task only runs after the lazy paragraph is mounted, so its
-                        // word anchors now exist. No delay guesses for layout timing.
-                        scrollProxy.scrollTo(session.scrollAnchorID(for: target), anchor: .center)
-                        _ = session.consumePendingScroll()
+                    .onGeometryChange(for: Int?.self) { geometry in
+                        guard let page = geometry.bounds(of: .scrollView) else { return nil }
+                        return paragraph.word(at: page.midY, height: geometry.size.height)
+                    } action: { word in
+                        if let word { session.noteWordInView(word) }
                     }
             }
         }
@@ -458,9 +467,58 @@ struct ReaderView: View {
         }
     }
 
+    /// Brings the wanted word to the middle of the screen. Rows that were never on screen only have estimated
+    /// heights, so one jump can land pages away: look where it landed and jump again until it stays put.
+    private func settle(with proxy: ScrollViewProxy) async {
+        guard let target = session.pendingScrollIndex,
+              let paragraph = session.paragraphAnchorID(for: target) else { return }
+        if session.isNearView(target) {
+            let duration = ReaderConfig.Classic.scrollAnimationDuration
+            withAnimation(.easeInOut(duration: duration)) {
+                proxy.scrollTo(session.scrollAnchorID(for: target), anchor: .center)
+            }
+            try? await Task.sleep(for: .seconds(duration))
+        }
+        var landed: Int?
+        for round in 1...ReaderConfig.Classic.maximumScrollCorrections {
+            if Task.isCancelled { return }
+            if !session.isParagraphInView(paragraph) {
+                proxy.scrollTo(ReaderParagraph.Row(paragraph: paragraph), anchor: .center)
+                try? await Task.sleep(for: ReaderConfig.Classic.scrollSettleDelay)
+            }
+            proxy.scrollTo(session.scrollAnchorID(for: target), anchor: .center)
+            try? await Task.sleep(for: ReaderConfig.Classic.scrollSettleDelay)
+            // Standing still counts once the paragraph is there. The first and last lines of a book can't
+            // reach the middle, so after a few rounds standing still is enough.
+            if let landed, landed == session.wordInView, round > 4 || session.isParagraphInView(paragraph) { break }
+            landed = session.wordInView
+        }
+        if Task.isCancelled { return }
+        _ = session.consumePendingScroll()
+    }
+
+    private func keepPage() {
+        session.keepPage(of: book)
+        try? modelContext.save()
+    }
+
     private func cycleTheme() {
         themeMode = session.cycleTheme(from: themeMode)
         UISelectionFeedbackGenerator().selectionChanged()
+    }
+}
+
+private extension View {
+    /// A finger on the page, as opposed to the app scrolling by itself.
+    @ViewBuilder
+    func onReaderScroll(_ action: @escaping () -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            onScrollPhaseChange { _, phase in
+                if phase == .interacting { action() }
+            }
+        } else {
+            simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { _ in action() })
+        }
     }
 }
 

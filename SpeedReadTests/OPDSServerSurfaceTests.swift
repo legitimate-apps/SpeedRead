@@ -572,7 +572,8 @@ struct OPDSServerSurfaceTests {
         let defaultsName = "opds-surface-" + UUID().uuidString
 
         init() throws {
-            base = URL(string: "https://opds-fixture.invalid")!.appendingPathComponent(UUID().uuidString)
+            // Its own host per run: captured feeds name covers by absolute path, and covers stay on the simulator's disk.
+            base = URL(string: "https://\(UUID().uuidString.lowercased()).opds-fixture.invalid")!.appendingPathComponent("catalog")
             container = try ModelContainer(for: Book.self, Bookmark.self, Highlight.self, OPDSServer.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: true)).keptAliveForHostedViews()
             session = mockSession(script: script)

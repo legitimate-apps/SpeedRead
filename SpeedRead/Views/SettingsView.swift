@@ -30,6 +30,15 @@ struct SettingsView: View {
                     }
 
                     Section("About") {
+                        Link(destination: URL(string: "https://apps.apple.com/app/id6771221242?action=write-review")!) {
+                            Label {
+                                Text("Rate SpeedRead")
+                                    .foregroundStyle(Color.appInk)
+                            } icon: {
+                                Image(systemName: "star")
+                                    .foregroundStyle(Color.appAccent)
+                            }
+                        }
                         LabeledContent("Version") {
                             Text(versionString)
                                 .foregroundStyle(.secondary)

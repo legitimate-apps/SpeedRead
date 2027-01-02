@@ -58,7 +58,8 @@ The SwiftData property keeps its name. Renaming it buys a migration for no behav
 
 **Reader highlight.** The red word in the classic reader is the place. On open, the reader scrolls to
 the place, not to `lastReadWordIndex`. A chapter or bookmark jump in the reader moves the place (and
-the watch with it). Scrolling alone selects no word and moves nothing.
+the watch with it). Scrolling alone selects no word and moves nothing. Since 1.8 the phone alone also keeps the page somebody had scrolled to
+(`pageWordIndex`, `pageDate`) and opens there, unless the place moved after that; the crosshair still goes to the red word.
 
 ## 4. Presence: who is reading
 

@@ -12,6 +12,8 @@ enum ReaderConfig {
         static let phoneHorizontalPadding: CGFloat = 22
         static let padHorizontalPadding: CGFloat = 64
         static let scrollAnimationDuration = 0.35
+        static let scrollSettleDelay = Duration.milliseconds(50)
+        static let maximumScrollCorrections = 10
         static let wordFlashDuration = Duration.milliseconds(600)
         static let rsvpTransitionDelay = Duration.milliseconds(200)
         static let bottomContentInset: CGFloat = 140

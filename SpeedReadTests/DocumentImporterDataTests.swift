@@ -108,6 +108,24 @@ struct DocumentImporterDataTests {
         #expect(book.sourceDigest != nil)
     }
 
+    @Test func redownloadingSameServerBookKeepsExistingAndOtherServerImportsSecond() throws {
+        let context = try inMemoryContext()
+        let importer = DocumentImporter(modelContext: context)
+        let data = Data("One two three four five six.".utf8)
+        let origin = BookOrigin(serverID: UUID(), entryID: "urn:uuid:book-1", serverBookID: "10")
+
+        let first = try importer.importData(data, filename: "book.txt", origin: origin)
+        first.lastReadWordIndex = 4
+        let again = try importer.importData(data, filename: "book.txt", origin: origin)
+        #expect(again.id == first.id && again.lastReadWordIndex == 4)
+        #expect(try context.fetchCount(FetchDescriptor<Book>()) == 1)
+
+        let otherServer = BookOrigin(serverID: UUID(), entryID: origin.entryID, serverBookID: "10")
+        let second = try importer.importData(data, filename: "book.txt", origin: otherServer)
+        #expect(second.id != first.id)
+        #expect(try context.fetchCount(FetchDescriptor<Book>()) == 2)
+    }
+
     @Test func wordCountMatchesTokenization() throws {
         let context = try inMemoryContext()
         let importer = DocumentImporter(modelContext: context)

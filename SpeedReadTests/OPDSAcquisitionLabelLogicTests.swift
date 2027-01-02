@@ -27,6 +27,14 @@ struct OPDSAcquisitionLabelLogicTests {
         #expect(Set(sameSize).count == 2)
         #expect(sameSize[0].hasSuffix("(1)") && sameSize[1].hasSuffix("(2)"))
     }
+
+    @Test func formatOnlyTitleIsNotRepeatedAndDuplicatesStayDistinct() {
+        #expect(OPDSAcquisitionLabelLogic.labels(for: [acq(title: "EPUB"), acq("application/pdf", title: " pdf ")]) == ["EPUB", "PDF"])
+        let bySize = OPDSAcquisitionLabelLogic.labels(for: [acq(title: "EPUB", size: 1000), acq(title: "epub", size: 2000)])
+        #expect(Set(bySize).count == 2 && bySize.allSatisfy { $0.hasPrefix("EPUB · ") && !$0.contains("EPUB · EPUB") })
+        #expect(OPDSAcquisitionLabelLogic.labels(for: [acq(title: "EPUB"), acq(title: "epub")]) == ["EPUB (1)", "EPUB (2)"])
+    }
+
     private func acq(_ mime: String = "application/epub+zip", title: String? = nil, size: Int? = nil) -> OPDSAcquisition {
         .init(url: URL(fileURLWithPath: "/book"), mimeType: mime, length: size, title: title)
     }
